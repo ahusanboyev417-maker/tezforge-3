@@ -23,9 +23,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Prepare web dist
         run: |
           mkdir -p www
@@ -35,14 +32,22 @@ jobs:
       - name: Init Capacitor Android
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           npx cap init "TezForge 3D" "com.tezforge.game" --web-dir=www
           npx cap add android
           npx cap copy android
 
+      - name: Configure Android SDK path
+        run: |
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Using SDK: $SDK_PATH"
+          echo "sdk.dir=$SDK_PATH" > android/local.properties
+
       - name: Build debug APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
