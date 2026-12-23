@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TezForge 3D</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #0b0f17; color: #e6edf3; font-family: sans-serif; }
+    #hud { position: fixed; top: 12px; left: 12px; background: rgba(15,23,42,0.85); padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+    #bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 95%; }
+    button { padding: 9px 12px; border: 0; border-radius: 8px; background: #1f2937; color: #fff; font-weight: 600; cursor: pointer; }
+    button.active { background: #2563eb; }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    Ruda: <b id="ore">0</b> | Plastinka: <b id="plate">0</b> | Mashina: <b id="cnt">0</b> | Yo‘nalish: <b id="dir">+X</b>
+  </div>
+  <div id="bar">
+    <button id="t-miner" class="active" onclick="pick('miner')">Miner (5)</button>
+    <button id="t-belt" onclick="pick('belt')">Konveyer (1)</button>
+    <button id="t-smelter" onclick="pick('smelter')">Pech (10)</button>
+    <button onclick="rotate()">Burish ↻</button>
+    <button id="t-del" onclick="pick('del')">O‘chirish</button>
+    <button onclick="resetGame()">Tozalash</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+    import { createTezForge } from './sim.js';
+
+    const DIRS = ['+X', '+Z', '-X', '-Z'];
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f17);
+
+    const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+    camera.position.set(11, 14, 15);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+    dirLight.position.set(14, 22, 12);
+    scene.add(dirLight);
+
+    scene.add(new THREE.GridHelper(24, 24, 0x334155, 0x1e293b));
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 24),
+      new THREE.MeshStandardMaterial({ color: 0x111827 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    let mode = 'place';
+    const sim = createTezForge(scene, (state, count) => {
+      document.getElementById('ore').textContent = state.ore;
+      document.getElementById('plate').textContent = state.plate;
+      document.getElementById('cnt').textContent = count;
+      document.getElementById('dir').textContent = DIRS[state.dir];
+    });
+
+    window.pick = (tool) => {
+      document.querySelectorAll('#bar button[id^="t-"]').forEach((b) => b.classList.remove('active'));
+      document.getElementById('t-' + tool)?.classList.add('active');
+      if (tool === 'del') {
+        mode = 'del';
+      } else {
+        mode = 'place';
+        sim.setTool(tool);
+      }
+    };
+
+    window.rotate = () => sim.rotateDir();
+    window.resetGame = () => sim.resetSave();
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointer.x = (e.clientX / innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObject(ground)[0];
+      if (!hit) return;
+      const gx = Math.max(-11, Math.min(11, Math.round(hit.point.x)));
+      const gz = Math.max(-11, Math.min(11, Math.round(hit.point.z)));
+      if (mode === 'del') sim.remove(gx,
