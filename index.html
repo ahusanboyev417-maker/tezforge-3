@@ -87,4 +87,26 @@
       if (!hit) return;
       const gx = Math.max(-11, Math.min(11, Math.round(hit.point.x)));
       const gz = Math.max(-11, Math.min(11, Math.round(hit.point.z)));
-      if (mode === 'del') sim.remove(gx,
+      if (mode === 'del') sim.remove(gx, gz);
+      else sim.place(gx, gz);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = (now - last) / 1000;
+      last = now;
+      sim.tick(dt);
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
+
